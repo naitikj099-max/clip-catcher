@@ -1,0 +1,102 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Oce Finder</title>
+<style>
+:root{--bg:#09090b;--card:#0c0c0f;--bd:#27272a;--fg:#e4e4e7;--mut:#8b8b95;--ac:#22d3ee}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px Inter,system-ui,sans-serif;display:flex;min-height:100vh}
+.mono,kbd,input,select,button{font-family:ui-monospace,Menlo,monospace}
+aside{width:240px;border-right:1px solid var(--bd);padding:20px 12px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;flex-shrink:0}
+.logo{color:var(--ac);font-size:22px;font-weight:700;padding:0 10px}.sub{color:var(--mut);font-size:12px;padding:4px 10px 20px;border-bottom:1px solid var(--bd)}
+nav{flex:1;padding-top:16px}nav button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--mut);padding:11px 12px;border-radius:8px;font-size:15px;cursor:pointer;margin-bottom:4px}
+nav button.on{background:#0e2a30;color:var(--ac)}.stat{color:#4ade80;font-size:13px;padding:10px}
+main{flex:1;padding:24px 28px;min-width:0}h1{margin:0;font-size:30px;letter-spacing:1px}
+.bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+input,select{background:var(--card);border:1px solid var(--bd);color:var(--fg);padding:9px 12px;border-radius:8px;font-size:14px}
+.seg{display:flex;border:1px solid var(--bd);border-radius:8px;padding:3px}.seg button{background:none;border:0;color:var(--mut);padding:6px 14px;border-radius:6px;cursor:pointer}.seg button.on{background:var(--ac);color:#000}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;margin-bottom:6px}
+.chip{white-space:nowrap;background:none;border:1px solid var(--bd);color:var(--fg);border-radius:999px;padding:7px 16px;cursor:pointer;font-size:14px}.chip.on{border-color:var(--ac);color:var(--ac);background:#0e2a30}.chip small{color:var(--mut);margin-left:6px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#ef4444;margin-right:6px}
+.keys{color:var(--mut);font-size:13px;margin:14px 0}kbd{background:#18181b;border-radius:4px;padding:2px 6px;margin:0 4px 0 10px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:20px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;cursor:pointer}.card.sel{border-color:var(--ac)}.card.seen{opacity:.55}
+.th{position:relative;aspect-ratio:16/9;background:#18181b;border-radius:8px;overflow:hidden}.th img{width:100%;height:100%;object-fit:cover}
+.tag{position:absolute;background:#000b;border-radius:6px;padding:4px 9px;font-size:13px}.v{left:8px;bottom:8px}.d{right:8px;bottom:8px}.sn{left:8px;top:8px}
+.meta{display:flex;gap:12px;margin-top:12px}.meta img{width:44px;height:44px;border-radius:50%}.meta b{display:block;font-size:17px}.meta span{color:var(--mut);font-size:13px;display:block;margin-top:3px}
+.row{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:10px}.row img{width:40px;height:40px;border-radius:50%}.row .g{flex:1}
+.row button{background:none;border:1px solid var(--bd);color:#f87171;border-radius:6px;padding:6px 12px;cursor:pointer}
+section{display:none}section.on{display:block}.empty{color:var(--mut);padding:40px 0}
+#modal{display:none;position:fixed;inset:0;background:#000c;align-items:center;justify-content:center;z-index:9}#modal.on{display:flex}#modal iframe{width:min(90vw,1100px);aspect-ratio:16/9;border:0;border-radius:12px}
+</style></head><body>
+<aside><div class="logo">OCE FINDER</div><div class="sub mono">Command Center v1.0</div>
+<nav><button data-p="feed" class="on">Clip Feed</button><button data-p="live">Live Now</button><button data-p="manage">Manage Streamers</button></nav>
+<div class="stat mono">● System Online</div></aside>
+<main>
+<section id="p-feed" class="on">
+ <div class="bar"><h1>CLIP FEED</h1><input id="q" placeholder="Search">
+  <div class="seg"><button data-s="top">Top</button><button data-s="new" class="on">New</button></div>
+  <select id="days"><option value="1">24 Hours</option><option value="3">3 Days</option><option value="7" selected>7 Days</option></select>
+  <select id="min"><option value="0">Any Views</option><option value="5">5+ Views</option><option value="25">25+ Views</option><option value="100">100+ Views</option></select></div>
+ <div class="chips" id="groups"></div><div class="chips" id="streamers"></div>
+ <div class="keys mono"><kbd>J/K</kbd>navigate<kbd>Space</kbd>open<kbd>S</kbd>mark seen<kbd>Esc</kbd>clear</div>
+ <div id="grid"></div>
+</section>
+<section id="p-live"><div class="bar"><h1>LIVE NOW</h1></div><div id="live"></div></section>
+<section id="p-manage"><div class="bar"><h1>MANAGE STREAMERS</h1></div>
+ <div class="bar"><input id="nl" placeholder="Twitch username"><input id="ng" placeholder="Group (e.g. OCE)"><button class="chip on" id="add">Add</button><span id="msg" class="mono"></span></div>
+ <div id="manage"></div></section>
+</main>
+<div id="modal"></div>
+<script>
+const $=s=>document.querySelector(s),api=(u,o)=>fetch(u,o).then(r=>r.json());
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const LS=(k,d)=>{try{return JSON.parse(localStorage[k])??d}catch{return d}},sv=(k,v)=>{localStorage[k]=JSON.stringify(v)};
+const S={sort:'new',group:'',streamer:'',sel:0,clips:[],err:'',data:{streamers:[]},streamers:LS('streamers',[]),seenSet:new Set(LS('seen',[]))};
+let all=[],liveMap={};
+const ago=t=>{const m=Math.max(1,Math.round((Date.now()-new Date(t))/6e4));return m<60?m+' minutes ago':m<1440?Math.round(m/60)+' hours ago':Math.round(m/1440)+' days ago'};
+const dur=s=>Math.floor(s/60)+':'+String(Math.round(s%60)).padStart(2,'0');
+async function refresh(){
+  const ids=S.streamers.map(s=>s.id);S.err='';
+  if(!ids.length){all=[];liveMap={};return}
+  try{const [c,l]=await Promise.all([api('/api/clips',{method:'POST',body:JSON.stringify({ids})}),api('/api/live',{method:'POST',body:JSON.stringify({ids})})]);
+  all=c.clips||[];liveMap=l.live||{};S.err=c.error||l.error||''}catch(e){S.err='server unreachable'}
+}
+function load(){
+  const by=Object.fromEntries(S.streamers.map(s=>[s.id,s])),cnt={};
+  all.forEach(c=>cnt[c.bid]=(cnt[c.bid]||0)+1);
+  S.data={configured:!S.err,streamers:S.streamers.map(s=>({...s,clips:cnt[s.id]||0,live:liveMap[s.id]||null}))};
+  const days=+$('#days').value,min=+$('#min').value,q=$('#q').value.toLowerCase();
+  S.clips=all.filter(c=>by[c.bid]&&Date.now()-new Date(c.created)<days*864e5&&c.views>=min&&(!S.group||by[c.bid].group===S.group)&&(!S.streamer||by[c.bid].login===S.streamer)&&(!q||c.title.toLowerCase().includes(q)))
+   .map(c=>({...c,streamer:by[c.bid].name,avatar:by[c.bid].avatar,seen:S.seenSet.has(c.id)}));
+  S.clips.sort(S.sort==='top'?(a,b)=>b.views-a.views:(a,b)=>new Date(b.created)-new Date(a.created));
+  S.sel=Math.min(S.sel,Math.max(0,S.clips.length-1));render();
+}
+function render(){
+  const ss=S.data.streamers,groups=[...new Set(ss.map(s=>s.group).filter(Boolean))];
+  $('#groups').innerHTML=['',...groups].map((g,i)=>`<button class="chip ${S.group===g?'on':''}" data-g="${esc(g)}">${g?esc(g.toUpperCase()):'All Groups'}</button>`).join('');
+  $('#streamers').innerHTML=`<button class="chip ${S.streamer?'':'on'}" data-st="">All</button>`+ss.filter(s=>!S.group||s.group===S.group).map(s=>`<button class="chip ${S.streamer===s.login?'on':''}" data-st="${s.login}">${s.live?'<span class="dot"></span>':''}${esc(s.name)}<small>${s.clips}</small></button>`).join('');
+  $('#grid').innerHTML=S.clips.length?S.clips.map((c,i)=>`<div class="card ${c.seen?'seen':''} ${i===S.sel?'sel':''}" data-i="${i}"><div class="th"><img src="${esc(c.thumb)}" loading="lazy">${c.seen?'<span class="tag sn">✓ Seen</span>':''}<span class="tag v">👁 ${c.views}</span><span class="tag d mono">${dur(c.duration)}</span></div><div class="meta"><img src="${esc(c.avatar)}"><div><b>${esc(c.title)}</b><span>${esc(c.streamer)} • ${ago(c.created)}</span><span>${new Date(c.created).toLocaleString('en-AU',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})} • ${esc(c.lang)}</span></div></div></div>`).join(''):`<div class="empty">${S.data.configured?(ss.length?'No clips yet. The first fetch can take a minute.':'Add streamers under Manage Streamers.'):'Could not load clips: '+esc(S.err)}</div>`;
+  $('#live').innerHTML=ss.filter(s=>s.live).map(s=>`<div class="row"><img src="${esc(s.avatar)}"><div class="g"><b>${esc(s.name)}</b><br><span class="mono" style="color:var(--mut)">${esc(s.live.game)} • ${s.live.viewers} viewers</span><br>${esc(s.live.title)}</div><a style="color:var(--ac)" target="_blank" href="https://twitch.tv/${s.login}">Watch</a></div>`).join('')||'<div class="empty">Nobody is live right now.</div>';
+  $('#manage').innerHTML=ss.map(s=>`<div class="row"><img src="${esc(s.avatar)}"><div class="g"><b>${esc(s.name)}</b></div><input value="${esc(s.group)}" placeholder="Group" data-pg="${s.login}"><button data-rm="${s.login}">Remove</button></div>`).join('')||'<div class="empty">No streamers yet.</div>';
+}
+function open_(i){const c=S.clips[i];if(!c)return;$('#modal').innerHTML=`<iframe allowfullscreen src="https://clips.twitch.tv/embed?clip=${c.id}&parent=${location.hostname}&autoplay=true"></iframe>`;$('#modal').classList.add('on');seen(i)}
+function seen(i){const c=S.clips[i];if(c&&!c.seen){c.seen=true;S.seenSet.add(c.id);sv('seen',[...S.seenSet]);render()}}
+function closeModal(){$('#modal').classList.remove('on');$('#modal').innerHTML=''}
+document.addEventListener('click',async e=>{const t=e.target.closest('button,.card,#modal');if(!t)return;
+  if(t.id==='modal')return closeModal();
+  if(t.dataset.p){document.querySelectorAll('nav button,section').forEach(x=>x.classList.remove('on'));t.classList.add('on');$('#p-'+t.dataset.p).classList.add('on')}
+  if(t.dataset.s){S.sort=t.dataset.s;document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b===t));load()}
+  if(t.dataset.g!==undefined){S.group=t.dataset.g;S.streamer='';load()}
+  if(t.dataset.st!==undefined){S.streamer=t.dataset.st;load()}
+  if(t.classList.contains('card')){S.sel=+t.dataset.i;open_(S.sel)}
+  if(t.dataset.rm){S.streamers=S.streamers.filter(s=>s.login!==t.dataset.rm);sv('streamers',S.streamers);load()}
+  if(t.id==='add'){const r=await api('/api/resolve',{method:'POST',body:JSON.stringify({login:$('#nl').value})});if(r.error)$('#msg').textContent=r.error;else{if(!S.streamers.some(s=>s.id===r.id))S.streamers.push({...r,group:$('#ng').value.trim()});sv('streamers',S.streamers);$('#msg').textContent='Added';$('#nl').value='';await refresh();load()}}
+});
+document.addEventListener('change',async e=>{if(e.target.dataset.pg){const s=S.streamers.find(s=>s.login===e.target.dataset.pg);if(s){s.group=e.target.value.trim();sv('streamers',S.streamers)}load()}});
+$('#q').oninput=()=>load();$('#days').onchange=$('#min').onchange=load;
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){if($('#modal').classList.contains('on'))return closeModal();S.group=S.streamer='';$('#q').value='';return load()}
+  if(/INPUT|SELECT/.test(e.target.tagName))return;
+  if(e.key==='j'||e.key==='k'){S.sel=Math.max(0,Math.min(S.clips.length-1,S.sel+(e.key==='j'?1:-1)));render();document.querySelector('.card.sel')?.scrollIntoView({block:'center'})}
+  if(e.key===' '){e.preventDefault();open_(S.sel)}
+  if(e.key==='s')seen(S.sel);
+});
+refresh().then(load);setInterval(()=>{if(!$('#modal').classList.contains('on')&&!/INPUT/.test(document.activeElement.tagName))refresh().then(load)},60000);
+</script></body></html>
